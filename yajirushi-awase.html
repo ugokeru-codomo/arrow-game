@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5fb">
+  <meta name="description" content="黄色とオレンジの紙の矢印を、画面の見本と同じ場所・向きにそろえる遊び。">
+  <title>矢印あわせ</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Hiragino Sans", "Yu Gothic", Meiryo, system-ui, sans-serif;
+      background: #f6f5fb;
+      color: #231d38;
+      --accent: #5333bc;
+      --stage: #211b38;
+      --tile: #32294b;
+      --yellow: #ffdf4f;
+      --orange: #ff883d;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; }
+    [hidden] { display: none !important; }
+    button, input { font: inherit; }
+    button { touch-action: manipulation; cursor: pointer; }
+    button:disabled { cursor: default; opacity: .5; }
+    button:focus-visible, input:focus-visible, label:has(:focus-visible) {
+      outline: 3px solid #9877ff;
+      outline-offset: 4px;
+    }
+
+    .setup {
+      max-width: 1020px;
+      margin-inline: auto;
+      padding: clamp(24px, 5vw, 70px) clamp(16px, 4vw, 42px) 32px;
+    }
+
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(2.25rem, 7vw, 4rem); line-height: 1.12; letter-spacing: -.06em; }
+    .intro p { margin-top: 12px; color: #59526e; line-height: 1.7; }
+    .setup-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: clamp(16px, 3vw, 28px);
+      margin-top: clamp(20px, 4vw, 32px);
+    }
+
+    .example {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 330px;
+      margin: 0;
+      padding: 24px;
+      border-radius: 28px;
+      background: var(--stage);
+      color: #eee8fc;
+    }
+
+    .example figcaption { font-size: .875rem; font-weight: 700; }
+    .example-arrows {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      place-items: center;
+      align-self: center;
+      gap: clamp(10px, 2vw, 18px);
+      width: min(100%, 322px);
+      margin-inline: auto;
+    }
+
+    .example-arrows[data-layout="column"] {
+      grid-template-columns: 1fr;
+      width: min(100%, 114px);
+      gap: 8px;
+    }
+
+    .sample-tile {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      aspect-ratio: 1;
+      border: 1px solid #45395e;
+      border-radius: 24px;
+      background: var(--tile);
+    }
+
+    .arrow {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1;
+      background-color: var(--arrow-color);
+      clip-path: polygon(7% 38%, 54% 38%, 54% 17%, 94% 50%, 54% 83%, 54% 62%, 7% 62%);
+      transform: rotate(var(--angle, 0deg));
+    }
+
+    .sample-tile .arrow { width: 75%; }
+    .yellow { --arrow-color: var(--yellow); }
+    .orange { --arrow-color: var(--orange); }
+    .arrow[data-direction="down"] { --angle: 90deg; }
+    .arrow[data-direction="left"] { --angle: 180deg; }
+    .arrow[data-direction="up"] { --angle: -90deg; }
+
+    .settings {
+      display: grid;
+      align-content: center;
+      gap: 18px;
+      padding: clamp(18px, 3vw, 26px);
+      border: 1px solid #e5e0ef;
+      border-radius: 28px;
+      background: #fff;
+    }
+
+    fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
+    legend { margin-bottom: 8px; padding: 0; font-size: .9375rem; font-weight: 750; }
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+      padding: 4px;
+      border-radius: 13px;
+      background: #f1eef7;
+    }
+
+    .choice-grid label {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 41px;
+      padding: 4px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      color: #5a526e;
+      text-align: center;
+      font-size: .875rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .choice-grid label:has(:checked) {
+      border-color: #ded6f2;
+      background: #fff;
+      color: #4929a7;
+    }
+
+    .choice-grid input, .screen-reader {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .tempo { min-height: 52px; }
+    .tempo-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .tempo label, .tempo output { font-size: .9375rem; font-weight: 750; }
+    .tempo output { color: #4929a7; font-variant-numeric: tabular-nums; }
+    .tempo input { display: block; width: 100%; height: 24px; margin: 5px 0 0; accent-color: var(--accent); }
+    .tempo p { color: #59526e; line-height: 1.5; }
+
+    .sound-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: fit-content;
+      min-height: 36px;
+      font-size: .9375rem;
+      font-weight: 750;
+      cursor: pointer;
+    }
+
+    .sound-option input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+
+    .button {
+      min-height: 46px;
+      padding: 8px 16px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      font-weight: 750;
+      line-height: 1.25;
+    }
+
+    .start { min-height: 52px; background: var(--accent); color: #fff; }
+    .start:hover { background: #4628a7; }
+    .play {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      height: 100vh;
+      height: 100dvh;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      gap: clamp(4px, 1.5vh, 16px);
+      background: var(--stage);
+      color: #fff;
+    }
+
+    .play-header, .play-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: min(100%, 1200px);
+      margin-inline: auto;
+    }
+
+    .play-footer { justify-content: center; }
+    .play-header button, .play-footer button { border-color: #6b5e87; background: #302647; color: #fff; }
+    .play .button:hover:enabled { background: #45385e; }
+    .play-footer .button { min-width: 9rem; }
+    .round { color: #e8dcfa; font-variant-numeric: tabular-nums; text-align: center; }
+    .round:not(:only-child) { margin-inline-start: auto; }
+    .board { position: relative; display: grid; place-items: center; container-type: size; min-height: 0; }
+    .prompts { display: grid; place-items: center; }
+    .prompts[data-layout="row"] { grid-template-columns: repeat(2, 1fr); gap: min(7cqw, 7cqh); }
+    .prompts[data-layout="column"] { grid-template-rows: repeat(2, 1fr); gap: min(4cqw, 3cqh); }
+    .prompts[data-layout="row"] .arrow { width: min(43cqw, 90cqh, 32rem); }
+    .prompts[data-layout="column"] .arrow { width: min(76cqw, 47cqh, 28rem); }
+    .countdown { font-size: clamp(3rem, min(32cqw, 50cqh), 16rem); font-weight: 800; line-height: 1; }
+
+    @media (max-width: 650px) {
+      .setup-grid { grid-template-columns: 1fr; }
+      .example { min-height: 0; padding: 14px 18px 18px; border-radius: 22px; }
+      .example-arrows { width: min(100%, 218px); margin-top: 10px; }
+      .example-arrows[data-layout="column"] { width: min(100%, 48px); }
+      .sample-tile { border-radius: 16px; }
+      .settings { border-radius: 22px; gap: 14px; }
+    }
+
+    @media (max-height: 390px) and (orientation: landscape) {
+      .play { gap: 4px; }
+      .play .button { min-height: 36px; padding-block: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="setup" id="setup">
+    <header class="intro">
+      <h1>矢印あわせ</h1>
+      <p>黄色とオレンジの紙の矢印を、画面と同じ場所・向きに置こう。</p>
+    </header>
+    <div class="setup-grid">
+      <figure class="example">
+        <figcaption>画面に出る見本</figcaption>
+        <div class="example-arrows" id="example-arrows" data-layout="row" aria-label="左に黄色の左向き矢印、右にオレンジの上向き矢印" role="img">
+          <div class="sample-tile"><span class="arrow yellow" data-direction="left"></span></div>
+          <div class="sample-tile"><span class="arrow orange" data-direction="up"></span></div>
+        </div>
+      </figure>
+
+      <form class="settings" id="settings" autocomplete="off">
+        <fieldset>
+          <legend>矢印のならび</legend>
+          <div class="choice-grid">
+            <label><input type="radio" name="layout" value="row" checked> 横ならび</label>
+            <label><input type="radio" name="layout" value="column"> 縦ならび</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>見本の切り替え</legend>
+          <div class="choice-grid">
+            <label><input type="radio" name="advance" value="auto" checked> 自動</label>
+            <label><input type="radio" name="advance" value="manual"> 手動</label>
+          </div>
+        </fieldset>
+        <div class="tempo">
+          <div id="auto-tempo">
+            <div class="tempo-row">
+              <label for="speed">切り替え間隔</label>
+              <output id="seconds" for="speed">3秒</output>
+            </div>
+            <input id="speed" name="speed" type="range" min="0.5" max="8" step="any" value="3" aria-valuetext="3秒">
+          </div>
+          <p id="manual-tip" hidden>「つぎ」を押すたびに、見本が変わります。</p>
+        </div>
+        <label class="sound-option"><input id="sound" type="checkbox" checked> 効果音</label>
+        <button class="button start" id="start" type="submit">はじめる</button>
+      </form>
+    </div>
+  </main>
+
+  <main class="play" id="play" aria-label="矢印あわせのプレイ画面" hidden>
+    <header class="play-header">
+      <button class="button" type="button" id="back">設定</button>
+      <span class="round" id="round"></span>
+      <button class="button" type="button" id="fullscreen" hidden>全画面</button>
+    </header>
+    <div class="board">
+      <div class="countdown" id="countdown" aria-hidden="true"></div>
+      <div class="prompts" id="prompts" aria-hidden="true" data-layout="row" hidden>
+        <span class="arrow yellow" id="first-arrow"></span>
+        <span class="arrow orange" id="second-arrow"></span>
+      </div>
+      <span class="screen-reader" id="prompt-description" role="status"></span>
+    </div>
+    <footer class="play-footer">
+      <button class="button" type="button" id="primary" disabled>一時停止</button>
+    </footer>
+  </main>
+
+  <script>
+    const element = (id) => document.getElementById(id);
+    const setup = element('setup');
+    const settings = element('settings');
+    const exampleArrows = element('example-arrows');
+    const play = element('play');
+    const speed = element('speed');
+    const sound = element('sound');
+    const countdown = element('countdown');
+    const prompts = element('prompts');
+    const promptDescription = element('prompt-description');
+    const firstArrow = element('first-arrow');
+    const secondArrow = element('second-arrow');
+    const primary = element('primary');
+    const fullscreen = element('fullscreen');
+    const directions = ['right', 'down', 'left', 'up'];
+    const directionNames = { right: '右', down: '下', left: '左', up: '上' };
+    const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
+
+    let audio;
+    let manual = false;
+    let interval = 3000;
+    let timer;
+    let nextAt = 0;
+    let remaining = 0;
+    let phase = 'setup';
+    let round = 0;
+    let previous;
+
+    function updateSettings() {
+      const layout = settings.elements.layout.value;
+      exampleArrows.dataset.layout = layout;
+      exampleArrows.setAttribute('aria-label', layout === 'row'
+        ? '左に黄色の左向き矢印、右にオレンジの上向き矢印'
+        : '上に黄色の左向き矢印、下にオレンジの上向き矢印');
+
+      const isManual = settings.elements.advance.value === 'manual';
+      element('auto-tempo').hidden = isManual;
+      element('manual-tip').hidden = !isManual;
+      const seconds = `${Number(speed.valueAsNumber.toFixed(2))}秒`;
+      element('seconds').value = seconds;
+      speed.setAttribute('aria-valuetext', seconds);
+    }
+
+    function enableSound() {
+      if (!sound.checked || !AudioContextClass) return;
+
+      try {
+        audio ??= new AudioContextClass();
+        if (audio.state !== 'running') audio.resume().catch(() => {});
+      } catch {
+        // Keep the game playable when the audio device is unavailable.
+      }
+    }
+
+    function playCue() {
+      if (!sound.checked || audio?.state !== 'running' || document.hidden) return;
+
+      const now = audio.currentTime;
+      const end = now + 0.09;
+      const tone = audio.createOscillator();
+      const gain = audio.createGain();
+      tone.frequency.setValueAtTime(660, now);
+      tone.frequency.exponentialRampToValueAtTime(500, end);
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.15, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, end);
+      tone.connect(gain).connect(audio.destination);
+      tone.start(now);
+      tone.stop(end);
+    }
+
+    function pickDirection() {
+      return directions[Math.floor(Math.random() * directions.length)];
+    }
+
+    function nextPrompt() {
+      if (!previous) return { first: 'up', second: 'up' };
+
+      let prompt;
+      do {
+        prompt = { first: pickDirection(), second: pickDirection() };
+      } while (prompt.first === previous.first && prompt.second === previous.second);
+
+      return prompt;
+    }
+
+    function showNext() {
+      const prompt = nextPrompt();
+      firstArrow.dataset.direction = prompt.first;
+      secondArrow.dataset.direction = prompt.second;
+      previous = prompt;
+
+      round += 1;
+      element('round').textContent = `${round}問目`;
+      const [yellowPlace, orangePlace] = prompts.dataset.layout === 'row' ? ['左', '右'] : ['上', '下'];
+      promptDescription.textContent = `${yellowPlace}は黄色の${directionNames[prompt.first]}向き。${orangePlace}はオレンジの${directionNames[prompt.second]}向き。`;
+
+      playCue();
+      if (!manual) scheduleNext(interval);
+    }
+
+    function scheduleNext(delay) {
+      nextAt = performance.now() + delay;
+      timer = window.setTimeout(showNext, delay);
+    }
+
+    function updatePrimary() {
+      primary.disabled = phase === 'countdown';
+      primary.textContent = manual ? 'つぎ' : phase === 'paused' ? 'つづける' : '一時停止';
+    }
+
+    function tickCountdown(seconds) {
+      if (seconds > 0) {
+        countdown.textContent = seconds;
+        timer = window.setTimeout(() => tickCountdown(seconds - 1), 1000);
+        return;
+      }
+
+      countdown.hidden = true;
+      prompts.hidden = false;
+      phase = 'running';
+      updatePrimary();
+      showNext();
+    }
+
+    function pause() {
+      window.clearTimeout(timer);
+      remaining = Math.max(0, nextAt - performance.now());
+      phase = 'paused';
+      updatePrimary();
+    }
+
+    settings.addEventListener('change', updateSettings);
+    speed.addEventListener('input', updateSettings);
+    settings.addEventListener('submit', (event) => {
+      event.preventDefault();
+      prompts.dataset.layout = settings.elements.layout.value;
+      manual = settings.elements.advance.value === 'manual';
+      interval = speed.valueAsNumber * 1000;
+      enableSound();
+      round = 0;
+      previous = undefined;
+      phase = 'countdown';
+      element('round').textContent = '準備';
+      promptDescription.textContent = '3秒後にスタートします。';
+      countdown.hidden = false;
+      prompts.hidden = true;
+      setup.hidden = true;
+      play.hidden = false;
+      updatePrimary();
+      element('back').focus();
+      tickCountdown(3);
+    });
+
+    primary.addEventListener('click', () => {
+      if (phase !== 'running' && phase !== 'paused') return;
+      if (manual) {
+        enableSound();
+        showNext();
+      } else if (phase === 'paused') {
+        enableSound();
+        phase = 'running';
+        updatePrimary();
+        scheduleNext(remaining);
+      } else {
+        pause();
+      }
+    });
+
+    element('back').addEventListener('click', () => {
+      window.clearTimeout(timer);
+      if (document.fullscreenElement === play) document.exitFullscreen().catch(() => {});
+      phase = 'setup';
+      play.hidden = true;
+      setup.hidden = false;
+      element('start').focus();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && phase === 'running' && !manual) pause();
+    });
+
+    fullscreen.hidden = !document.fullscreenEnabled || typeof play.requestFullscreen !== 'function';
+    fullscreen.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await play.requestFullscreen();
+      } catch {
+        fullscreen.hidden = true;
+        element('back').focus();
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      fullscreen.textContent = document.fullscreenElement ? '全画面を戻す' : '全画面';
+    });
+
+    updateSettings();
+  </script>
+</body>
+</html>
