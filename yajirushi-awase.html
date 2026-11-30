@@ -143,6 +143,9 @@
       color: #4929a7;
     }
 
+    .mixed-choice { grid-column: 1 / -1; }
+    .layout-tip { margin-top: 8px; color: #59526e; font-size: .875rem; line-height: 1.5; }
+
     .choice-grid input, .screen-reader {
       position: absolute;
       width: 1px;
@@ -253,7 +256,9 @@
           <div class="choice-grid">
             <label><input type="radio" name="layout" value="row" checked> 横ならび</label>
             <label><input type="radio" name="layout" value="column"> 縦ならび</label>
+            <label class="mixed-choice"><input type="radio" name="layout" value="mixed"> 位置も変わる</label>
           </div>
+          <p class="layout-tip" id="mixed-tip" hidden>横・縦のならびや、色の位置が変わります。</p>
         </fieldset>
         <fieldset>
           <legend>見本の切り替え</legend>
@@ -317,6 +322,7 @@
     const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
 
     let audio;
+    let layoutMode = 'row';
     let manual = false;
     let interval = 3000;
     let timer;
@@ -327,11 +333,13 @@
     let previous;
 
     function updateSettings() {
-      const layout = settings.elements.layout.value;
+      const selectedLayout = settings.elements.layout.value;
+      const layout = selectedLayout === 'column' ? 'column' : 'row';
       exampleArrows.dataset.layout = layout;
       exampleArrows.setAttribute('aria-label', layout === 'row'
         ? '左に黄色の左向き矢印、右にオレンジの上向き矢印'
         : '上に黄色の左向き矢印、下にオレンジの上向き矢印');
+      element('mixed-tip').hidden = selectedLayout !== 'mixed';
 
       const isManual = settings.elements.advance.value === 'manual';
       element('auto-tempo').hidden = isManual;
@@ -374,26 +382,42 @@
     }
 
     function nextPrompt() {
-      if (!previous) return { first: 'up', second: 'up' };
+      const mixed = layoutMode === 'mixed';
+      const startingLayout = layoutMode === 'column' ? 'column' : 'row';
+      if (!previous) return { layout: startingLayout, orangeFirst: false, first: 'up', second: 'up' };
 
       let prompt;
+      let repeat;
       do {
-        prompt = { first: pickDirection(), second: pickDirection() };
-      } while (prompt.first === previous.first && prompt.second === previous.second);
+        prompt = {
+          layout: mixed && Math.random() < 0.25 ? 'column' : startingLayout,
+          orangeFirst: mixed && Math.random() < 0.5,
+          first: pickDirection(),
+          second: pickDirection(),
+        };
+        repeat = mixed
+          ? prompt.layout === previous.layout && prompt.orangeFirst === previous.orangeFirst
+          : prompt.first === previous.first && prompt.second === previous.second;
+      } while (repeat);
 
       return prompt;
     }
 
     function showNext() {
       const prompt = nextPrompt();
+      const firstColor = prompt.orangeFirst ? 'オレンジ' : '黄色';
+      const secondColor = prompt.orangeFirst ? '黄色' : 'オレンジ';
+      prompts.dataset.layout = prompt.layout;
+      firstArrow.className = prompt.orangeFirst ? 'arrow orange' : 'arrow yellow';
+      secondArrow.className = prompt.orangeFirst ? 'arrow yellow' : 'arrow orange';
       firstArrow.dataset.direction = prompt.first;
       secondArrow.dataset.direction = prompt.second;
       previous = prompt;
 
       round += 1;
       element('round').textContent = `${round}問目`;
-      const [yellowPlace, orangePlace] = prompts.dataset.layout === 'row' ? ['左', '右'] : ['上', '下'];
-      promptDescription.textContent = `${yellowPlace}は黄色の${directionNames[prompt.first]}向き。${orangePlace}はオレンジの${directionNames[prompt.second]}向き。`;
+      const [firstPlace, secondPlace] = prompt.layout === 'row' ? ['左', '右'] : ['上', '下'];
+      promptDescription.textContent = `${firstPlace}は${firstColor}の${directionNames[prompt.first]}向き。${secondPlace}は${secondColor}の${directionNames[prompt.second]}向き。`;
 
       playCue();
       if (!manual) scheduleNext(interval);
@@ -434,7 +458,7 @@
     speed.addEventListener('input', updateSettings);
     settings.addEventListener('submit', (event) => {
       event.preventDefault();
-      prompts.dataset.layout = settings.elements.layout.value;
+      layoutMode = settings.elements.layout.value;
       manual = settings.elements.advance.value === 'manual';
       interval = speed.valueAsNumber * 1000;
       enableSound();
